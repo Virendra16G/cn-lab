@@ -1,52 +1,78 @@
 /* Q7: Subnetting - find subnet mask, hosts per subnet and the range of every subnet.
  * Build : gcc subnetting.c -o subnetting
  * Run   : ./subnetting */
+
 #include <stdio.h>
 #include <stdint.h>
 
-static const char *ips(uint32_t x, char *buf) {
-    sprintf(buf, "%u.%u.%u.%u", (unsigned)(x >> 24), (unsigned)((x >> 16) & 255), (unsigned)((x >> 8) & 255), (unsigned)(x & 255));
-    return buf;
-}
+int main() {
+    unsigned int a, b, c, d;
+    int prefix;
 
-int main(void) {
-    unsigned a, b, c, d, subnets, i, count;
-    uint32_t addr, mask, net, size;
-    int def, borrow = 0, prefix;
-    char t1[20], t2[20], t3[20], t4[20];
+    printf("Enter IP address: ");
+    scanf("%u.%u.%u.%u", &a, &b, &c, &d);
 
-    printf("Enter network address (a.b.c.d): ");
-    if (scanf("%u.%u.%u.%u", &a, &b, &c, &d) != 4 || a > 255 || b > 255 || c > 255 || d > 255) {
-        printf("Invalid IP address.\n");
-        return 1;
+    printf("Enter prefix length (0-32): ");
+    scanf("%d", &prefix);
+
+    if(a > 255 || b > 255 || c > 255 ||
+       d > 255 || prefix < 0 || prefix > 32) {
+        printf("Invalid input");
+        return 0;
     }
-    addr = ((uint32_t)a << 24) | ((uint32_t)b << 16) | ((uint32_t)c << 8) | d;
-    def = a < 128 ? 8 : a < 192 ? 16 : a < 224 ? 24 : 0;
-    if (!def) { printf("Only class A, B and C addresses can be subnetted.\n"); return 1; }
 
-    printf("Number of subnets required: ");
-    if (scanf("%u", &subnets) != 1 || subnets < 1) { printf("Invalid number.\n"); return 1; }
-    while ((1u << borrow) < subnets) borrow++;
-    prefix = def + borrow;
-    if (prefix > 30) { printf("Too many subnets for this class.\n"); return 1; }
+    uint32_t ip = (a << 24) | (b << 16) |
+                  (c << 8) | d;
 
-    mask  = 0xFFFFFFFFu << (32 - prefix);
-    net   = addr & (0xFFFFFFFFu << (32 - def));
-    size  = 1u << (32 - prefix);
-    count = 1u << borrow;
+    uint32_t mask = (prefix == 0) ? 0 :
+                    (0xFFFFFFFFu << (32 - prefix));
 
-    printf("\nClass %c, default prefix /%d\n", a < 128 ? 'A' : a < 192 ? 'B' : 'C', def);
-    printf("Subnet bits borrowed : %d\n", borrow);
-    printf("New subnet mask      : %s  (/%d)\n", ips(mask, t1), prefix);
-    printf("Subnets created      : %u\n", count);
-    printf("Addresses per subnet : %u (usable hosts: %u)\n", size, size - 2);
-    printf("Your address belongs to subnet #%u\n\n", (unsigned)((addr - net) / size));
+    uint32_t network = ip & mask;
+    uint32_t broadcast = network | ~mask;
 
-    printf("%-4s %-16s %-16s %-16s %-16s\n", "No.", "Network", "First host", "Last host", "Broadcast");
-    for (i = 0; i < count && i < 64; i++) {
-        uint32_t n0 = net + i * size;
-        printf("%-4u %-16s %-16s %-16s %-16s\n", i, ips(n0, t1), ips(n0 + 1, t2), ips(n0 + size - 2, t3), ips(n0 + size - 1, t4));
+    printf("\nSubnet Mask: %u.%u.%u.%u",
+        (mask >> 24) & 255,
+        (mask >> 16) & 255,
+        (mask >> 8) & 255,
+        mask & 255);
+
+    printf("\nNetwork ID: %u.%u.%u.%u",
+        (network >> 24) & 255,
+        (network >> 16) & 255,
+        (network >> 8) & 255,
+        network & 255);
+
+    printf("\nBroadcast: %u.%u.%u.%u",
+        (broadcast >> 24) & 255,
+        (broadcast >> 16) & 255,
+        (broadcast >> 8) & 255,
+        broadcast & 255);
+
+    if(prefix <= 30) {
+        uint32_t first = network + 1;
+        uint32_t last = broadcast - 1;
+
+        printf("\nFirst Host: %u.%u.%u.%u",
+            (first >> 24) & 255,
+            (first >> 16) & 255,
+            (first >> 8) & 255,
+            first & 255);
+
+        printf("\nLast Host: %u.%u.%u.%u",
+            (last >> 24) & 255,
+            (last >> 16) & 255,
+            (last >> 8) & 255,
+            last & 255);
+
+        printf("\nUsable Hosts: %u",
+            (1u << (32 - prefix)) - 2);
     }
-    if (count > 64) printf("... (%u more subnets not shown)\n", count - 64);
+    else if(prefix == 31) {
+        printf("\nUsable addresses: 2 (point-to-point)");
+    }
+    else {
+        printf("\nUsable addresses: 1");
+    }
+
     return 0;
 }

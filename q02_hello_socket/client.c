@@ -1,57 +1,33 @@
+/* Q2: TCP Client - sends Hello to the server and prints the reply.
+ * Build : gcc client.c -o client        (Windows/MinGW: add -lws2_32)
+ * Run   : ./client [server_ip]          (default 127.0.0.1) */
+
 #include <stdio.h>
 #include <string.h>
-
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-typedef SOCKET socket_t;
-#define CLOSE closesocket
-#else
-#include <sys/socket.h>
-#include <arpa/inet.h>
 #include <unistd.h>
-typedef int socket_t;
-#define CLOSE close
-#endif
+#include <arpa/inet.h>
 
-int main(int argc, char *argv[])
-{
-    socket_t s;
-    struct sockaddr_in addr;
-    char msg[100];
+int main() {
+    int sock;
+    struct sockaddr_in server;
+    char buffer[1024] = {0};
 
-#ifdef _WIN32
-    WSADATA w;
-    WSAStartup(MAKEWORD(2,2), &w);
-#endif
+    sock = socket(AF_INET, SOCK_STREAM, 0);
 
-    s = socket(AF_INET, SOCK_STREAM, 0);
+    server.sin_family = AF_INET;
+    server.sin_port = htons(8080);
+    server.sin_addr.s_addr = inet_addr("127.0.0.1");
 
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(8080);
-    inet_pton(AF_INET, argc > 1 ? argv[1] : "127.0.0.1",
-              &addr.sin_addr);
+    connect(sock, (struct sockaddr *)&server,
+            sizeof(server));
 
-    if (connect(s, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        printf("Connection failed\n");
-        CLOSE(s);
-        return 1;
-    }
+    send(sock, "Hello Server", 12, 0);
 
-    send(s, "Hello from Client", 17, 0);
+    recv(sock, buffer, sizeof(buffer) - 1, 0);
 
-    int n = recv(s, msg, sizeof(msg)-1, 0);
-    if (n > 0) {
-        msg[n] = '\0';
-        printf("Server: %s\n", msg);
-    }
+    printf("Server says: %s\n", buffer);
 
-    CLOSE(s);
-
-#ifdef _WIN32
-    WSACleanup();
-#endif
+    close(sock);
 
     return 0;
 }

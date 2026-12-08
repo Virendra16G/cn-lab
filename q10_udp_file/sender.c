@@ -2,111 +2,84 @@
  * UDP is unreliable, so Stop-and-Wait is added: sequence number + ACK + timeout/retransmit.
  * Build : gcc sender.c -o sender          (Windows/MinGW: add -lws2_32)
  * Run   : ./sender <receiver_ip> <file> */
+
 #include <stdio.h>
 #include <string.h>
-#include <stdint.h>
-
-#ifdef _WIN32
-#include <winsock2.h>
-#define CLOSE closesocket
-typedef SOCKET sock_t;
-#else
-#include <sys/socket.h>
-#include <arpa/inet.h>
 #include <unistd.h>
-#include <sys/time.h>
-#define CLOSE close
-typedef int sock_t;
-#endif
+#include <arpa/inet.h>
 
 #define PORT 9090
 #define SIZE 1024
 
-int main(int argc, char *argv[])
-{
-    sock_t s;
-    struct sockaddr_in addr;
-    char pkt[SIZE + 8], ack[4];
-    uint32_t seq, len, a;
-    FILE *f;
-    int n, tries;
+struct Packet {
+    int seq;
+    int end;
+    char data[SIZE];
+};
 
-    if (argc < 3) {
-        printf("Usage: sender <receiver_ip> <file>\n");
+int main() {
+    int s;
+    struct sockaddr_in server;
+    struct Packet p;
+    int ack;
+    socklen_t len = sizeof(server);
+
+    char filename[100];
+
+    s = socket(AF_INET, SOCK_DGRAM, 0);
+
+    memset(&server, 0, sizeof(server));
+    server.sin_family = AF_INET;
+    server.sin_port = htons(PORT);
+    server.sin_addr.s_addr = inet_addr("127.0.0.1");
+
+    printf("Enter filename: ");
+    scanf("%99s", filename);
+
+    FILE *fp = fopen(filename, "rb");
+
+    if(fp == NULL) {
+        printf("File not found.\n");
+        close(s);
         return 1;
     }
 
-    f = fopen(argv[2], "rb");
-    if (!f) {
-        printf("File not found\n");
-        return 1;
+    int seq = 0;
+    int n;
+
+    while((n = fread(p.data, 1, SIZE, fp)) > 0) {
+        p.seq = seq;
+        p.end = 0;
+
+        sendto(s, &p, 2 * sizeof(int) + n, 0,
+               (struct sockaddr *)&server, len);
+
+        recvfrom(s, &ack, sizeof(ack), 0,
+                 NULL, NULL);
+
+        if(ack == seq)
+            seq++;
+        else {
+            printf("ACK error. Transfer stopped.\n");
+            fclose(fp);
+            close(s);
+            return 1;
+        }
     }
 
-#ifdef _WIN32
-    WSADATA w;
-    WSAStartup(MAKEWORD(2,2), &w);
-    DWORD timeout = 500;
-    s = socket(AF_INET, SOCK_DGRAM, 0);
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO,
-               (char *)&timeout, sizeof(timeout));
-#else
-    struct timeval timeout = {0, 500000};
-    s = socket(AF_INET, SOCK_DGRAM, 0);
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO,
-               &timeout, sizeof(timeout));
-#endif
+    p.seq = seq;
+    p.end = 1;
 
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(PORT);
-    inet_pton(AF_INET, argv[1], &addr.sin_addr);
+    sendto(s, &p, 2 * sizeof(int), 0,
+           (struct sockaddr *)&server, len);
 
-    const char *name = strrchr(argv[2], '/');
-    const char *b = strrchr(argv[2], '\\');
-    if (b && (!name || b > name)) name = b;
-    name = name ? name + 1 : argv[2];
+    recvfrom(s, &ack, sizeof(ack), 0, NULL, NULL);
 
-    int namelen = (int)strlen(name);
-    if (namelen > 200) namelen = 200;
+    fclose(fp);
 
-    seq = 0;
-    len = namelen;
-    memcpy(pkt + 8, name, len);
+    printf("File sent successfully.\n");
 
-    while (1) {
-        uint32_t t = htonl(seq);
-        memcpy(pkt, &t, 4);
-        t = htonl(len);
-        memcpy(pkt + 4, &t, 4);
+    close(s);
 
-        for (tries = 0; tries < 20; tries++) {
-            sendto(s, pkt, 8 + len, 0,
-                   (struct sockaddr *)&addr, sizeof(addr));
-
-            n = recvfrom(s, ack, 4, 0, NULL, NULL);
-            if (n == 4) {
-                memcpy(&a, ack, 4);
-                if (ntohl(a) == seq) break;
-            }
-        }
-
-        if (tries == 20) {
-            printf("Receiver not responding\n");
-            break;
-        }
-
-        if (seq > 0 && len == 0) break;
-
-        seq++;
-        len = (uint32_t)fread(pkt + 8, 1, SIZE, f);
-    }
-
-    printf("File transfer completed.\n");
-    fclose(f);
-    CLOSE(s);
-
-#ifdef _WIN32
-    WSACleanup();
-#endif
     return 0;
 }

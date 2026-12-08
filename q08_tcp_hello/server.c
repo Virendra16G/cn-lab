@@ -1,69 +1,55 @@
 /* Q8(a): TCP "Say Hello to Each Other" - SERVER. Type 'bye' to end the chat.
  * Build : gcc server.c -o server        (Windows/MinGW: add -lws2_32)
  * Run   : ./server   (start first) */
+
 #include <stdio.h>
 #include <string.h>
-
-#ifdef _WIN32
-#include <winsock2.h>
-#define CLOSE closesocket
-typedef SOCKET socket_t;
-#else
-#include <sys/socket.h>
-#include <netinet/in.h>
 #include <unistd.h>
-#define CLOSE close
-typedef int socket_t;
-#endif
+#include <arpa/inet.h>
 
-#define PORT 8081
+int main() {
+    int s, c;
+    char buffer[1024];
+    char filename[100];
 
-int main()
-{
-    socket_t s, c;
-    struct sockaddr_in addr;
-    char buf[256];
-    int n, opt = 1;
-
-#ifdef _WIN32
-    WSADATA w;
-    WSAStartup(MAKEWORD(2,2), &w);
-#endif
+    struct sockaddr_in server = {0};
 
     s = socket(AF_INET, SOCK_STREAM, 0);
-    setsockopt(s, SOL_SOCKET, SO_REUSEADDR,
-               (const char *)&opt, sizeof(opt));
 
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    addr.sin_port = htons(PORT);
+    server.sin_family = AF_INET;
+    server.sin_port = htons(8080);
+    server.sin_addr.s_addr = INADDR_ANY;
 
-    bind(s, (struct sockaddr *)&addr, sizeof(addr));
+    bind(s, (struct sockaddr *)&server, sizeof(server));
     listen(s, 5);
 
-    printf("Waiting for client...\n");
+    printf("File Server Waiting...\n");
+
     c = accept(s, NULL, NULL);
 
-    send(c, "Hello Client!", 13, 0);
+    recv(c, filename, sizeof(filename), 0);
+    filename[sizeof(filename)-1] = '\0';
 
-    while ((n = recv(c, buf, 255, 0)) > 0) {
-        buf[n] = '\0';
-        printf("Client: %s\n", buf);
-        if (!strcmp(buf, "bye")) break;
+    FILE *fp = fopen(filename, "rb");
 
-        printf("Server: ");
-        fgets(buf, sizeof(buf), stdin);
-        buf[strcspn(buf, "\n")] = '\0';
-        send(c, buf, (int)strlen(buf), 0);
+    if(fp == NULL) {
+        send(c, "ERROR", 5, 0);
+    } else {
+        send(c, "OK", 2, 0);
 
-        if (!strcmp(buf, "bye")) break;
+        int bytes;
+        while((bytes = fread(buffer, 1,
+                             sizeof(buffer), fp)) > 0) {
+            if(send(c, buffer, bytes, 0) <= 0)
+                break;
+        }
+
+        fclose(fp);
+        printf("File sent successfully.\n");
     }
 
-    CLOSE(c);
-    CLOSE(s);
-#ifdef _WIN32
-    WSACleanup();
-#endif
+    close(c);
+    close(s);
+
     return 0;
 }

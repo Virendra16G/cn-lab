@@ -1,60 +1,39 @@
+/* Q2: TCP Server - sends a Hello message to the client.
+ * Build : gcc server.c -o server        (Windows/MinGW: add -lws2_32)
+ * Run   : ./server   (then start ./client in another terminal) */
+
 #include <stdio.h>
 #include <string.h>
-
-#ifdef _WIN32
-#include <winsock2.h>
-typedef SOCKET socket_t;
-#define CLOSE closesocket
-#else
-#include <sys/socket.h>
-#include <netinet/in.h>
 #include <unistd.h>
-typedef int socket_t;
-#define CLOSE close
-#endif
+#include <arpa/inet.h>
 
-int main()
-{
-    socket_t s, c;
-    struct sockaddr_in addr;
-    char msg[100];
-    int opt = 1;
+int main() {
+    int server_fd, client_fd;
+    struct sockaddr_in server;
+    char buffer[1024] = {0};
 
-#ifdef _WIN32
-    WSADATA w;
-    WSAStartup(MAKEWORD(2,2), &w);
-#endif
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
 
-    s = socket(AF_INET, SOCK_STREAM, 0);
+    server.sin_family = AF_INET;
+    server.sin_port = htons(8080);
+    server.sin_addr.s_addr = INADDR_ANY;
 
-    setsockopt(s, SOL_SOCKET, SO_REUSEADDR,
-               (const char *)&opt, sizeof(opt));
+    bind(server_fd, (struct sockaddr *)&server,
+         sizeof(server));
 
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    addr.sin_port = htons(8080);
+    listen(server_fd, 5);
 
-    bind(s, (struct sockaddr *)&addr, sizeof(addr));
-    listen(s, 5);
+    printf("Server waiting for client...\n");
 
-    printf("Waiting for client...\n");
+    client_fd = accept(server_fd, NULL, NULL);
 
-    c = accept(s, NULL, NULL);
+    recv(client_fd, buffer, sizeof(buffer) - 1, 0);
+    printf("Client says: %s\n", buffer);
 
-    int n = recv(c, msg, sizeof(msg)-1, 0);
-    if (n > 0) {
-        msg[n] = '\0';
-        printf("Client: %s\n", msg);
-        send(c, "Hello from Server", 17, 0);
-    }
+    send(client_fd, "Hello Client", 12, 0);
 
-    CLOSE(c);
-    CLOSE(s);
-
-#ifdef _WIN32
-    WSACleanup();
-#endif
+    close(client_fd);
+    close(server_fd);
 
     return 0;
 }

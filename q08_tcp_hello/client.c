@@ -1,65 +1,60 @@
 /* Q8(a): TCP "Say Hello to Each Other" - CLIENT. Type 'bye' to end the chat.
  * Build : gcc client.c -o client        (Windows/MinGW: add -lws2_32)
  * Run   : ./client [server_ip]          (default 127.0.0.1) */
+
 #include <stdio.h>
 #include <string.h>
-
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#define CLOSE closesocket
-typedef SOCKET socket_t;
-#else
-#include <sys/socket.h>
-#include <arpa/inet.h>
 #include <unistd.h>
-#define CLOSE close
-typedef int socket_t;
-#endif
+#include <arpa/inet.h>
 
-#define PORT 8081
+int main() {
+    int s;
+    char filename[100];
+    char buffer[1024];
+    char status[3] = {0};
 
-int main(int argc, char *argv[])
-{
-    socket_t s;
-    struct sockaddr_in addr;
-    char buf[256];
-    int n;
-
-#ifdef _WIN32
-    WSADATA w;
-    WSAStartup(MAKEWORD(2,2), &w);
-#endif
+    struct sockaddr_in server = {0};
 
     s = socket(AF_INET, SOCK_STREAM, 0);
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(PORT);
-    inet_pton(AF_INET, argc > 1 ? argv[1] : "127.0.0.1",
-              &addr.sin_addr);
 
-    if (connect(s, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        printf("Connection failed\n");
-        CLOSE(s);
+    server.sin_family = AF_INET;
+    server.sin_port = htons(8080);
+    server.sin_addr.s_addr = inet_addr("127.0.0.1");
+
+    connect(s, (struct sockaddr *)&server, sizeof(server));
+
+    printf("Enter filename available on server: ");
+    scanf("%99s", filename);
+
+    send(s, filename, strlen(filename) + 1, 0);
+
+    recv(s, status, 2, 0);
+
+    if(strcmp(status, "OK") != 0) {
+        printf("File not found on server.\n");
+        close(s);
+        return 0;
+    }
+
+    FILE *fp = fopen("received_file", "wb");
+
+    if(fp == NULL) {
+        printf("Cannot create output file.\n");
+        close(s);
         return 1;
     }
 
-    while ((n = recv(s, buf, 255, 0)) > 0) {
-        buf[n] = '\0';
-        printf("Server: %s\n", buf);
-        if (!strcmp(buf, "bye")) break;
+    int bytes;
 
-        printf("Client: ");
-        fgets(buf, sizeof(buf), stdin);
-        buf[strcspn(buf, "\n")] = '\0';
-        send(s, buf, (int)strlen(buf), 0);
-
-        if (!strcmp(buf, "bye")) break;
+    while((bytes = recv(s, buffer, sizeof(buffer), 0)) > 0) {
+        fwrite(buffer, 1, bytes, fp);
     }
 
-    CLOSE(s);
-#ifdef _WIN32
-    WSACleanup();
-#endif
+    fclose(fp);
+
+    printf("File received successfully.\n");
+
+    close(s);
+
     return 0;
 }

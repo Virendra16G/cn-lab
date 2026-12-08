@@ -2,77 +2,52 @@
  * Build : gcc hamming.c -o hamming
  * Run   : ./hamming */
 #include <stdio.h>
-#define MAXN 20
 
-static int is_pow2(int x) { return x && !(x & (x - 1)); }
+int main() {
+    int b[8], p1, p2, p4;
+    int s1, s2, s4, error;
 
-/* Encode 'd' data bits of ch into code[1..n]; parity bits sit at positions 1,2,4,8. Returns n. */
-static int encode(int ch, int d, int *code) {
-    int r = 0, k, n, i, p, x;
-    while ((1 << r) < d + r + 1) r++;
-    n = d + r;
-    k = d - 1;
-    for (i = 1; i <= n; i++) code[i] = is_pow2(i) ? 0 : (ch >> k--) & 1;
-    for (p = 1; p <= n; p <<= 1) {
-        for (x = 0, i = 1; i <= n; i++) if (i & p) x ^= code[i];
-        code[p] = x;
+    printf("Enter 4 data bits: ");
+    scanf("%d%d%d%d", &b[3], &b[5],
+          &b[6], &b[7]);
+
+    // Even parity
+    b[1] = b[3] ^ b[5] ^ b[7];
+    b[2] = b[3] ^ b[6] ^ b[7];
+    b[4] = b[5] ^ b[6] ^ b[7];
+
+    printf("\nGenerated Hamming Code: ");
+    for(int i = 1; i <= 7; i++)
+        printf("%d", b[i]);
+
+    printf("\nEnter error position (0 for no error): ");
+    scanf("%d", &error);
+
+    if(error >= 1 && error <= 7)
+        b[error] = b[error] ^ 1;
+
+    printf("Received Code: ");
+    for(int i = 1; i <= 7; i++)
+        printf("%d", b[i]);
+
+    // Calculate syndrome
+    s1 = b[1] ^ b[3] ^ b[5] ^ b[7];
+    s2 = b[2] ^ b[3] ^ b[6] ^ b[7];
+    s4 = b[4] ^ b[5] ^ b[6] ^ b[7];
+
+    int position = s1 + (s2 * 2) + (s4 * 4);
+
+    if(position == 0) {
+        printf("\nNo error detected.");
+    } else {
+        printf("\nError detected at position: %d", position);
+
+        b[position] = b[position] ^ 1;
+
+        printf("\nCorrected Code: ");
+        for(int i = 1; i <= 7; i++)
+            printf("%d", b[i]);
     }
-    return n;
-}
 
-/* Syndrome: 0 = no error, otherwise the position of the single-bit error. */
-static int syndrome(const int *code, int n) {
-    int p, i, x, s = 0;
-    for (p = 1; p <= n; p <<= 1) {
-        for (x = 0, i = 1; i <= n; i++) if (i & p) x ^= code[i];
-        if (x) s += p;
-    }
-    return s;
-}
-
-static int decode(const int *code, int n) {
-    int i, v = 0;
-    for (i = 1; i <= n; i++) if (!is_pow2(i)) v = (v << 1) | code[i];
-    return v;
-}
-
-static void show(const char *label, const int *c, int n) {
-    int i;
-    printf("%s", label);
-    for (i = 1; i <= n; i++) printf("%d", c[i]);
-    printf("\n");
-}
-
-int main(void) {
-    int code[MAXN], ch, bits, n, pos, s;
-    char c;
-
-    printf("Enter an ASCII character: ");
-    scanf(" %c", &c);
-    printf("Use 7-bit or 8-bit ASCII (7/8)? ");
-    scanf("%d", &bits);
-    if (bits != 7 && bits != 8) bits = 7;
-    ch = (unsigned char)c & ((1 << bits) - 1);
-
-    n = encode(ch, bits, code);
-    printf("Data bits    : ");
-    for (s = bits - 1; s >= 0; s--) printf("%d", (ch >> s) & 1);
-    printf("\n");
-    show("Hamming code : ", code, n);
-    printf("(parity bits are at positions 1, 2, 4, 8)\n");
-
-    printf("Bit position to corrupt (1-%d, 0 = no error): ", n);
-    scanf("%d", &pos);
-    if (pos >= 1 && pos <= n) code[pos] ^= 1;
-    show("Received     : ", code, n);
-
-    s = syndrome(code, n);
-    if (s == 0) printf("No error detected.\n");
-    else if (s <= n) {
-        printf("Error detected at position %d -> corrected.\n", s);
-        code[s] ^= 1;
-        show("Corrected    : ", code, n);
-    } else printf("Uncorrectable error.\n");
-    printf("Decoded character: %c\n", decode(code, n));
     return 0;
 }
