@@ -1,0 +1,13 @@
+SERVER
+  create TCP socket; bind to port 8080; listen
+  accept connection from client
+  receive message from client and display it
+  send "Hello from Server"
+  close sockets
+
+CLIENT
+  create TCP socket
+  connect to server IP and port 8080
+  send "Hello from Client"
+  receive reply and display it
+  close socket

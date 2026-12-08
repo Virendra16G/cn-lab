@@ -1,0 +1,18 @@
+SERVER
+  create TCP socket; bind to port 8081; listen; accept client
+  send "Hello Client!"
+  loop:
+      receive message; display it
+      if message == "bye": break
+      read reply from keyboard; send it
+      if reply == "bye": break
+  close sockets
+
+CLIENT
+  create TCP socket; connect to server
+  loop:
+      receive message; display it
+      if message == "bye": break
+      read reply from keyboard; send it
+      if reply == "bye": break
+  close socket

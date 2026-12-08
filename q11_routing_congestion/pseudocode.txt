@@ -1,0 +1,28 @@
+DIJKSTRA(source)
+  dist[all] = INF; dist[source] = 0
+  repeat N times:
+      u = unvisited node with smallest dist; mark visited
+      for each neighbour v of u:
+          if dist[u] + cost(u,v) < dist[v]: dist[v] = dist[u] + cost; prev[v] = u
+  path = follow prev[] back from destination
+
+OSPF (link state)
+  every router knows the full cost map
+  for each router: run DIJKSTRA, print table (dest, cost, next hop, path)
+
+RIP (distance vector, metric = hop count, 16 = unreachable)
+  d[i][i] = 0; d[i][neighbour] = 1; all others 16
+  repeat:
+      changed = false
+      for each router i, each neighbour k, each destination j:
+          if d[k][j] + 1 < d[i][j]: d[i][j] = d[k][j] + 1; next[i][j] = k; changed = true
+  until changed == false; print tables
+
+CONGESTION (capacity C, UDP rate U, 25 RTTs)
+  TCP: cwnd = 1, ssthresh = 16
+  each RTT:
+      TCP delivered = min(cwnd, C);  UDP delivered = min(U, C)
+      if cwnd > C: ssthresh = cwnd/2; cwnd = 1       (loss)
+      else if cwnd < ssthresh: cwnd = cwnd * 2        (slow start)
+      else: cwnd = cwnd + 1                           (congestion avoidance)
+  print totals: TCP backs off, UDP keeps sending and loses packets

@@ -1,0 +1,22 @@
+READ hex stream (sample TCP, sample UDP, or pasted from Wireshark)
+convert every pair of hex digits into one byte -> packet[]
+
+ETHERNET (14 bytes)
+  destination MAC = bytes 0-5; source MAC = bytes 6-11
+  EtherType = bytes 12-13 (0x0800 IPv4, 0x0806 ARP, 0x86DD IPv6)
+  if not IPv4: stop
+
+IP (starts at byte 14)
+  version = high 4 bits; header length = low 4 bits x 4
+  TOS, total length, identification, flags (DF, MF), fragment offset
+  TTL, protocol (6 TCP, 17 UDP, 1 ICMP), header checksum
+  source IP = 4 bytes; destination IP = 4 bytes
+  move forward by header length
+
+if protocol == 6 (TCP)
+  source port, destination port, sequence no., ACK no.
+  header length = high 4 bits of byte 12 x 4
+  flags FIN SYN RST PSH ACK URG from byte 13
+  window, checksum, urgent pointer; payload follows header
+if protocol == 17 (UDP)
+  source port, destination port, length, checksum; payload = length - 8

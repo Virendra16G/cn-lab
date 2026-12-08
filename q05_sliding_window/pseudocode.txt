@@ -1,0 +1,21 @@
+INPUT mode, total frames N, window size W, frame to lose once (LOST)
+
+GO-BACK-N
+  base = 0; expected = 0
+  while base < N:
+      for each frame i in window [base .. min(base+W, N)-1]:
+          send frame i
+          if i == LOST (first time): frame lost
+          else if i == expected: receiver accepts, sends ACK, expected++
+          else: receiver discards (out of order), no ACK
+      if expected < end of window: TIMEOUT
+      base = expected                  (go back and resend from first missing frame)
+
+SELECTIVE REPEAT
+  base = 0
+  while base < N:
+      for each un-ACKed frame i in window [base .. min(base+W, N)-1]:
+          send frame i  (if sent before: TIMEOUT, resend only this frame)
+          if i == LOST (first time): frame lost
+          else: receiver buffers/accepts it, sends ACK i
+      slide base forward while frame[base] is ACKed

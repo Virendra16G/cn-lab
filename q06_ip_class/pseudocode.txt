@@ -1,0 +1,20 @@
+READ a.b.c.d
+if any octet > 255 or input malformed: print "Invalid" and stop
+
+CLASS (by first octet a)
+  a < 128  -> A (mask 255.0.0.0)
+  a < 192  -> B (mask 255.255.0.0)
+  a < 224  -> C (mask 255.255.255.0)
+  a < 240  -> D (multicast)
+  else     -> E (reserved)
+
+TYPE
+  255.255.255.255                          -> limited broadcast
+  a == 0                                   -> unspecified
+  a == 127                                 -> loopback
+  10.x.x.x, 172.16-31.x.x, 192.168.x.x     -> private
+  169.254.x.x                              -> link-local (APIPA)
+  class D -> multicast; class E -> reserved
+  otherwise                                -> public
+
+for class A/B/C: print network ID, broadcast address, hosts per network

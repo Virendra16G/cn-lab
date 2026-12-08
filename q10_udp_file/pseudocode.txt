@@ -1,0 +1,21 @@
+PACKET = [sequence number][data length][data]
+
+SENDER(ip, file)
+  open file; create UDP socket with 500 ms receive timeout
+  seq = 0; data = file name                  (packet 0 carries the name)
+  loop:
+      send packet(seq, data)
+      repeat up to 20 times until ACK == seq: resend after each timeout
+      if no ACK: give up
+      if seq > 0 and data length == 0: break  (end-of-file packet acknowledged)
+      seq++; data = next 1024 bytes of file (0 bytes at end of file)
+
+RECEIVER
+  create UDP socket; bind port 9090; expected = 0
+  forever:
+      receive packet; send ACK(seq) for every packet
+      if seq != expected: ignore (duplicate)
+      if seq == 0: create file "received_<name>"
+      else if length == 0: close file; expected = 0; continue
+      else: write data to file
+      expected++

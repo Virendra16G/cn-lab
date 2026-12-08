@@ -1,0 +1,19 @@
+ENCODE(data bits d, count m)
+  find smallest r such that 2^r >= m + r + 1
+  n = m + r
+  for position 1..n:
+      if position is a power of 2: put 0 (parity place)
+      else: put next data bit (MSB first)
+  for each parity position p = 1, 2, 4, 8 ...:
+      parity = XOR of all bits whose position has bit p set
+      code[p] = parity                      (even parity)
+
+RECEIVE
+  user may flip any one bit of the code
+  syndrome = 0
+  for each parity position p:
+      x = XOR of all bits whose position has bit p set
+      if x == 1: syndrome = syndrome + p
+  if syndrome == 0: no error
+  else: error is at position = syndrome -> flip that bit
+  DECODE: collect bits at non-power-of-2 positions -> ASCII character

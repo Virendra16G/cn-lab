@@ -1,0 +1,20 @@
+INPUT text, generator polynomial G (k bits)
+convert every character to 8 bits -> DATA
+
+SENDER
+  T = DATA + (k-1) zeros
+  MOD2_DIVIDE(T, G):
+      for i = 0 .. len(T)-k:
+          if T[i] == 1:
+              XOR T[i .. i+k-1] with G
+  CRC = last (k-1) bits of T
+  FRAME = DATA + CRC
+
+CHANNEL
+  optionally flip one bit of FRAME
+
+RECEIVER
+  R = FRAME
+  MOD2_DIVIDE(R, G)
+  if last (k-1) bits of R are all 0: accept frame (no error)
+  else: reject frame (error detected)

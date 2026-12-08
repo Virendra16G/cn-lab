@@ -1,0 +1,17 @@
+READ network address and number of subnets S
+default_prefix = 8 / 16 / 24 for class A / B / C   (D, E: cannot subnet)
+borrow = smallest b such that 2^b >= S
+prefix = default_prefix + borrow
+if prefix > 30: stop (too many subnets)
+
+mask      = first 'prefix' bits 1, rest 0
+size      = 2^(32 - prefix)                 (addresses per subnet)
+hosts     = size - 2
+network   = address AND default-class mask
+
+for i = 0 .. 2^borrow - 1:
+    subnet_network = network + i * size
+    first host     = subnet_network + 1
+    last host      = subnet_network + size - 2
+    broadcast      = subnet_network + size - 1
+    print row

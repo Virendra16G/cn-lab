@@ -1,0 +1,22 @@
+SERVER (port 8082)
+  create socket; bind; listen
+  forever:
+      accept client; receive one request line
+      HELLO              -> send "Hello Client!"
+      GET filename       -> open file
+                              not found: send 'E'
+                              found:     send 'O', then send file in 1024-byte blocks
+      CALC x op y        -> + - * / %   compute, send "x op y = result"
+                            (check divide by zero)
+      TRIG fn angle      -> sin cos tan: convert degrees to radians
+                            asin acos atan: result converted to degrees
+      otherwise          -> send "Error: bad request"
+      close client socket
+
+CLIENT
+  loop: show menu 1 Hello, 2 File, 3 Arithmetic, 4 Trigonometry, 0 Exit
+      connect to server
+      build request text from user input and send it
+      File: read status byte; if 'O' save incoming bytes to received_<name>
+      others: print the reply text
+      close socket
